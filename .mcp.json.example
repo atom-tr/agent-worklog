@@ -1,0 +1,33 @@
+{
+  "mcpServers": {
+    "atlassian": {
+      "command": "uvx",
+      "args": [
+        "mcp-atlassian"
+      ],
+      "env": {
+        "JIRA_URL": "https://jira.example.com",
+        "JIRA_USERNAME": "your.username",
+        "JIRA_SSL_VERIFY": "true",
+        "ENABLED_TOOLS": "jira_get_issue,jira_search,jira_get_project_issues,confluence_get_page,confluence_search",
+        "CONFLUENCE_URL": "https://wiki.example.com",
+        "CONFLUENCE_USERNAME": "your.username",
+        "CONFLUENCE_SSL_VERIFY": "true",
+        "CONFLUENCE_SPACES_FILTER": "SPACE1,SPACE2",
+        "READ_ONLY_MODE": "true"
+      }
+    },
+    "gitlab": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@zereight/mcp-gitlab"
+      ],
+      "env": {
+        "GITLAB_API_URL": "https://gitlab.example.com/api/v4",
+        "GITLAB_PERMISSION_MODE": "readonly",
+        "GITLAB_TOOLSETS": "core,pipelines,wiki"
+      }
+    }
+  }
+}

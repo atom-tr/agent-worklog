@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# wl: look up a worklog ticket by ID (direct path), filter by tag, or keyword (grep INDEX.md).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# -t <tag>: filter INDEX.md by exact tag
+if [[ "${1:-}" == "-t" ]]; then
+  tag="${2:-}"
+  [[ -n "$tag" ]] || { echo "usage: wl -t <tag>" >&2; exit 2; }
+  # Validate tag format
+  [[ "$tag" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "wl: invalid tag '$tag'" >&2; exit 2; }
+  [[ -f INDEX.md ]] || { echo "wl: INDEX.md missing, run bin/wl-reindex" >&2; exit 1; }
+  # Match the 5th pipe-delimited field (tags) element by element, so "argo" does not match "argocd".
+  awk -v tag="$tag" -F'|' '
+    NF >= 5 {
+      f = $5
+      gsub(/^[[:space:]]*\[|\][[:space:]]*$/, "", f)
+      n = split(f, e, ",")
+      for (i = 1; i <= n; i++) {
+        gsub(/^[[:space:]]+|[[:space:]]+$/, "", e[i])
+        if (e[i] == tag) { print; m = 1; break }
+      }
+    }
+    END { exit !m }
+  ' INDEX.md || { echo "wl: no tickets with tag '$tag'" >&2; exit 1; }
+  exit 0
+fi
+
+query="${1:-}"
+[[ -n "$query" ]] || { echo "usage: wl <TICKET-ID|keyword> | wl -t <tag>" >&2; exit 2; }
+
+# Exact ID -> direct path, no search
+if [[ "$query" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ && -f "tickets/$query/README.md" ]]; then
+  cat "tickets/$query/README.md"
+  exit 0
+fi
+
+[[ -f INDEX.md ]] || { echo "wl: INDEX.md missing, run bin/wl-reindex" >&2; exit 1; }
+
+# Keyword -> grep the index only (case-insensitive, fixed string)
+if ! grep -iF -- "$query" INDEX.md; then
+  echo "wl: no match for '$query' in INDEX.md" >&2
+  exit 1
+fi

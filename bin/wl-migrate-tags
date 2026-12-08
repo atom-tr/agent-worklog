@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# wl-migrate-tags: idempotent - add "tags: []" to every ticket missing it.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+dry_run=0
+[[ "${1:-}" == "--dry-run" ]] && dry_run=1
+
+shopt -s nullglob
+changed=0
+for readme in "$WL_ROOT/tickets"/*/README.md; do
+  id="$(basename "$(dirname "$readme")")"
+  if ! wl_has_field "$readme" tags; then
+    if [[ $dry_run -eq 1 ]]; then
+      echo "would add tags to: $id"
+    else
+      wl_ensure_field "$id" tags "[]"
+    fi
+    changed=$((changed + 1))
+  fi
+done
+
+if [[ $dry_run -eq 1 ]]; then
+  echo "dry-run: $changed ticket(s) would be changed"
+else
+  [[ $changed -gt 0 ]] && "$WL_ROOT/bin/wl-reindex"
+  echo "wl-migrate-tags: $changed ticket(s) changed"
+fi

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# wl-tag: set (replace) tags on a ticket. Use "-" to clear.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+id="${1:-}"; raw_tags="${2:-}"
+[[ -n "$id" && -n "$raw_tags" ]] || { echo "usage: wl-tag <ID> <tag1,tag2,...|->" >&2; exit 2; }
+wl_valid_id "$id"
+wl_require_ticket "$id"
+
+if [[ "$raw_tags" == "-" ]]; then
+  tag_value="[]"
+else
+  tag_value="["
+  first=1
+  IFS=',' read -ra parts <<< "$raw_tags"
+  for t in "${parts[@]}"; do
+    t="${t// /}"   # strip spaces
+    t="${t,,}"     # normalize to lowercase
+    [[ "$t" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "wl-tag: invalid tag '$t'" >&2; exit 2; }
+    [[ $first -eq 1 ]] && tag_value+="$t" || tag_value+=", $t"
+    first=0
+  done
+  tag_value+="]"
+fi
+
+wl_ensure_field "$id" tags "[]"
+wl_set_field "$id" tags "$tag_value"
+wl_set_field "$id" updated "$(wl_today)"
+"$WL_ROOT/bin/wl-reindex"

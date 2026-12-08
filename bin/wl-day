@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# wl-day: show log entries for a date or date range.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+# Resolve today/yesterday/YYYY-MM-DD
+resolve_date() {
+  local d="$1"
+  case "$d" in
+    today)
+      wl_today
+      ;;
+    yesterday)
+      TZ="$WL_TZ" date -d yesterday +%F 2>/dev/null \
+        || { echo "wl-day: 'date -d' not supported; install GNU date" >&2; exit 2; }
+      ;;
+    *)
+      [[ "$d" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+        || { echo "wl-day: invalid date '$d' (want YYYY-MM-DD)" >&2; exit 2; }
+      echo "$d"
+      ;;
+  esac
+}
+
+from_arg="${1:-}"
+to_arg="${2:-}"
+[[ -n "$from_arg" ]] || { echo "usage: wl-day <from> [<to>]" >&2; exit 2; }
+
+from_date="$(resolve_date "$from_arg")"
+to_date="$from_date"
+[[ -z "$to_arg" ]] || to_date="$(resolve_date "$to_arg")"
+
+[[ "$from_date" > "$to_date" ]] && { echo "wl-day: from ($from_date) must be <= to ($to_date)" >&2; exit 2; } || true
+
+shopt -s nullglob
+matched=0
+for log in "$WL_ROOT/tickets"/*/log.md; do
+  id="$(basename "$(dirname "$log")")"
+  # Use awk to extract bullet lines under date headings in range
+  section_output="$(awk -v from="$from_date" -v to="$to_date" -v id="$id" '
+    /^## [0-9]{4}-[0-9]{2}-[0-9]{2}$/ {
+      cur = substr($0, 4)
+      in_range = (cur >= from && cur <= to)
+      if (in_range) { header = "[" id "] " cur; printed_header = 0 }
+      next
+    }
+    /^## / { in_range = 0; next }
+    in_range && /^-/ {
+      if (!printed_header) { print header; printed_header = 1 }
+      print
+    }
+  ' "$log")"
+  if [[ -n "$section_output" ]]; then
+    echo "$section_output"
+    matched=1
+  fi
+done
+
+if [[ $matched -eq 0 ]]; then
+  echo "wl-day: no entries" >&2
+  exit 1
+fi

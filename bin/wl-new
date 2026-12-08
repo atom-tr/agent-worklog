@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# wl-new: create tickets/<ID>/ from template, then reindex.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+id="${1:-}"; title="${2:-}"; raw_tags="${3:-}"
+[[ -n "$id" && -n "$title" ]] || { echo "usage: wl-new <ID> \"<title>\" [<tags>]" >&2; exit 2; }
+wl_valid_id "$id"
+[[ "$title" != *"|"* && "$title" != *$'\n'* ]] || { echo "wl-new: title must not contain '|' or newlines" >&2; exit 2; }
+[[ ! -e "$WL_ROOT/tickets/$id" ]] || { echo "wl-new: tickets/$id already exists" >&2; exit 1; }
+
+today="$(wl_today)"
+
+# Build tags value
+tag_value="[]"
+if [[ -n "$raw_tags" ]]; then
+  tag_value="["
+  first=1
+  IFS=',' read -ra parts <<< "$raw_tags"
+  for t in "${parts[@]}"; do
+    t="${t// /}"   # strip spaces
+    t="${t,,}"     # normalize to lowercase
+    [[ "$t" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "wl-new: invalid tag '$t'" >&2; exit 2; }
+    [[ $first -eq 1 ]] && tag_value+="$t" || tag_value+=", $t"
+    first=0
+  done
+  tag_value+="]"
+fi
+
+mkdir -p "$WL_ROOT/tickets/$id/notes" "$WL_ROOT/tickets/$id/plans"
+
+cat > "$WL_ROOT/tickets/$id/README.md" <<EOT
+---
+id: $id
+title: $title
+status: in-progress
+aliases: []
+tags: $tag_value
+updated: $today
+---
+# Summary
+
+# Decisions
+
+# Working commands
+
+# Dead ends
+EOT
+
+printf '# %s log\n\n## %s\n- %s created\n' "$id" "$today" "$(wl_now)" > "$WL_ROOT/tickets/$id/log.md"
+"$WL_ROOT/bin/wl-reindex"
+echo "wl-new: created tickets/$id" >&2

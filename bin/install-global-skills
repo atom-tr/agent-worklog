@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# install-global-skills: copy extras/skills/* to the global skills dir (default: Claude Code).
+# Usage: install-global-skills [--force]   (override target with SKILLS_DIR)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+dest="${SKILLS_DIR:-$HOME/.claude/skills}"
+force="${1:-}"
+[[ -z "$force" || "$force" == "--force" ]] || { echo "usage: install-global-skills [--force]" >&2; exit 2; }
+
+mkdir -p "$dest"
+for src in extras/skills/*/; do
+  name="$(basename "$src")"
+  if [[ -e "$dest/$name" && "$force" != "--force" ]]; then
+    echo "skip: $dest/$name exists (use --force to overwrite)" >&2
+    continue
+  fi
+  rm -rf "${dest:?}/$name"
+  cp -R "$src" "$dest/$name"
+  echo "installed: $dest/$name" >&2
+done
