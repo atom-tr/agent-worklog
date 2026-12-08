@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# wl-status: set ticket status (e.g. in-progress, blocked, done) and bump 'updated'.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+id="${1:-}"; status="${2:-}"
+[[ -n "$id" && -n "$status" ]] || { echo "usage: wl-status <ID> <status>" >&2; exit 2; }
+wl_valid_id "$id"
+wl_require_ticket "$id"
+[[ "$status" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "wl-status: invalid status '$status'" >&2; exit 2; }
+
+wl_set_field "$id" status "$status"
+wl_set_field "$id" updated "$(wl_today)"
+"$WL_ROOT/bin/wl-reindex"

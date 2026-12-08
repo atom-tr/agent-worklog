@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# wl-reindex: rebuild INDEX.md (one line per ticket) from README.md frontmatter.
+# Format: ID | status | title | aliases | tags | updated | path
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+shopt -s nullglob
+files=(tickets/*/README.md)
+
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+
+for f in "${files[@]}"; do
+  # Read the frontmatter block only; strip only the key prefix so values may contain ': '
+  awk '
+    /^---$/     { if (++fm == 2) exit; next }
+    fm != 1     { next }
+    /^id:/      { sub(/^id: */,      ""); i = $0 }
+    /^title:/   { sub(/^title: */,   ""); t = $0 }
+    /^status:/  { sub(/^status: */,  ""); s = $0 }
+    /^aliases:/ { sub(/^aliases: */, ""); a = $0 }
+    /^tags:/    { sub(/^tags: */,    ""); g = $0 }
+    /^updated:/ { sub(/^updated: */, ""); u = $0 }
+    END { if (g == "") g = "[]"; print i " | " s " | " t " | " a " | " g " | " u " | " FILENAME }
+  ' "$f" >> "$tmp"
+done
+
+sort -o "$tmp" "$tmp"
+mv "$tmp" INDEX.md
+trap - EXIT
+echo "wl-reindex: ${#files[@]} ticket(s) indexed" >&2

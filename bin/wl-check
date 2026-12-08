@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# wl-check: verify all (src: ...) references in tickets/<ID>/README.md resolve.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+id="${1:-}"
+[[ -n "$id" ]] || { echo "usage: wl-check <ID>" >&2; exit 2; }
+wl_valid_id "$id"
+wl_require_ticket "$id"
+
+readme="$WL_ROOT/tickets/$id/README.md"
+broken=0
+
+while IFS= read -r ref; do
+  if [[ "$ref" == log.md#* ]]; then
+    date_heading="${ref#log.md#}"
+    log_file="$WL_ROOT/tickets/$id/log.md"
+    if [[ ! -f "$log_file" ]] || ! grep -qxF "## $date_heading" "$log_file"; then
+      echo "$id: broken src: $ref"
+      broken=1
+    fi
+  elif [[ "$ref" == notes/raw-* ]]; then
+    echo "$id: src points to git-ignored raw file: $ref"
+    broken=1
+  elif [[ "$ref" == notes/* ]]; then
+    note_file="$WL_ROOT/tickets/$id/$ref"
+    if [[ ! -f "$note_file" ]]; then
+      echo "$id: broken src: $ref"
+      broken=1
+    fi
+  else
+    echo "$id: unknown src prefix: $ref"
+    broken=1
+  fi
+done < <(grep -oE '\(src: [^)]+\)' "$readme" | sed 's/^(src: //;s/)$//' || true)
+
+exit $broken

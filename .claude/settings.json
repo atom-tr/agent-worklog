@@ -1,0 +1,22 @@
+{
+    "permissions": {
+        "allow": [
+            "Bash(bin/wl:*)",
+            "Bash(bin/wl-day:*)",
+            "Bash(bin/wl-check:*)",
+            "Bash(bin/wl-new:*)",
+            "Bash(bin/wl-log:*)",
+            "Bash(bin/wl-status:*)",
+            "Bash(bin/wl-tag:*)",
+            "Bash(bin/wl-reindex:*)"
+        ],
+        "deny": [
+            "Read(./.env)",
+            "Read(./.env.*)",
+            "Read(./.claude/settings.local.json)",
+            "Bash(env)",
+            "Bash(printenv)",
+            "Bash(printenv *)"
+        ]
+    }
+}

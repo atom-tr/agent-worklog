@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# wl-log: append a timestamped line to tickets/<ID>/log.md and bump 'updated'.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+id="${1:-}"; text="${2:-}"
+[[ -n "$id" && -n "$text" ]] || { echo "usage: wl-log <ID> \"<text>\"" >&2; exit 2; }
+wl_valid_id "$id"
+[[ "$text" != *$'\n'* ]] || { echo "wl-log: text must be a single line" >&2; exit 2; }
+wl_require_ticket "$id"
+
+log="$WL_ROOT/tickets/$id/log.md"
+today="$(wl_today)"
+
+[[ -f "$log" ]] || printf '# %s log\n' "$id" > "$log"
+grep -qxF "## $today" "$log" || printf '\n## %s\n' "$today" >> "$log"
+printf -- '- %s %s\n' "$(wl_now)" "$text" >> "$log"
+
+wl_set_field "$id" updated "$today"
+"$WL_ROOT/bin/wl-reindex"

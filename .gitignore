@@ -1,0 +1,15 @@
+# Agents settings
+.env
+.env.*
+.mcp.json
+.agents/plugins/mcp/mcp_config.json
+.claude/settings.local.json
+.claude/*.bak*
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Repo ignore files
+tickets/*/notes/raw-*
+workarounds/
